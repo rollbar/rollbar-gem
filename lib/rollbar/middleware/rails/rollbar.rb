@@ -1,5 +1,6 @@
 require 'rollbar/request_data_extractor'
 require 'rollbar/exception_reporter'
+require 'rollbar/middleware/request_scope'
 
 module Rollbar
   module Middleware
@@ -17,9 +18,11 @@ module Rollbar
 
           Rollbar.reset_notifier!
 
+          # ShowExceptions reports routing errors with this scope after this
+          # middleware has returned, so it isn't tied to the request lifetime.
           env['rollbar.scope'] = scope = fetch_scope(env)
 
-          Rollbar.scoped(scope) do
+          RequestScope.scoped(scope) do
             begin
               Rollbar.notifier.enable_locals
               response = @app.call(env)

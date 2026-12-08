@@ -187,4 +187,14 @@ describe Rollbar::Middleware::Rack::Builder, :reconfigure_notifier => true do
       expect(Rollbar.last_report[:person]).to be_eql({})
     end
   end
+
+  describe 'threads started during a request' do
+    let(:wrap_app) do
+      lambda do |app|
+        ::Rack::Builder.new { run app }
+      end
+    end
+
+    it_behaves_like 'a request scope that ends with the request'
+  end
 end

@@ -1,5 +1,6 @@
 require 'rollbar/exception_reporter'
 require 'rollbar/request_data_extractor'
+require 'rollbar/middleware/request_scope'
 
 module Rollbar
   module Middleware
@@ -11,7 +12,7 @@ module Rollbar
         def call_with_rollbar(env)
           Rollbar.reset_notifier!
 
-          Rollbar.scoped(fetch_scope(env)) do
+          RequestScope.scoped(fetch_scope(env)) do
             begin
               call_without_rollbar(env)
             rescue ::Exception => e # rubocop:disable Lint/RescueException
