@@ -1,6 +1,7 @@
 require 'rollbar'
 require 'rollbar/exception_reporter'
 require 'rollbar/request_data_extractor'
+require 'rollbar/middleware/request_scope'
 
 module Rollbar
   module Middleware
@@ -15,7 +16,7 @@ module Rollbar
       def call(env)
         Rollbar.reset_notifier!
 
-        Rollbar.scoped(fetch_scope(env)) do
+        RequestScope.scoped(fetch_scope(env)) do
           begin
             Rollbar.notifier.enable_locals
             response = @app.call(env)

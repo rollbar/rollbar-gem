@@ -28,6 +28,24 @@ describe Rollbar::LazyStore do
       expect(value1).to be_eql(:bar)
       expect(value2).to be_eql(:bar)
     end
+
+    context 'with a lazy value that expires' do
+      let(:lazy_value) do
+        expired = false
+        value = proc { expired ? nil : :bar }
+        value.define_singleton_method(:expired?) { expired }
+        value.define_singleton_method(:expire!) { expired = true }
+        value
+      end
+
+      it 'does not return the value it loaded before it expired' do
+        expect(subject[:foo]).to be_eql(:bar)
+
+        lazy_value.expire!
+
+        expect(subject[:foo]).to be_nil
+      end
+    end
   end
 
   describe '#[]=' do

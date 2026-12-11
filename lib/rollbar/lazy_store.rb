@@ -52,13 +52,19 @@ module Rollbar
     private
 
     def load_value(key)
-      return loaded_data[key] if loaded_data.key?(key)
+      return loaded_data[key] if loaded_data.key?(key) && !expired?(raw[key])
       return unless raw.key?(key)
 
       value = find_value(key)
       loaded_data[key] = value
 
       value
+    end
+
+    # A lazy value can stop being valid after it was loaded, like request data
+    # once the request has finished (see Middleware::RequestScope).
+    def expired?(value)
+      value.respond_to?(:expired?) && value.expired?
     end
 
     def find_value(key)
