@@ -73,6 +73,8 @@ jobs:
           bundle install --jobs 4 --retry 3
 
       - name: Rspec
+        env:
+          ROLLBAR_ACCESS_TOKEN: ${{ secrets.ROLLBAR_ACCESS_TOKEN }}
         run: |
           export BUNDLE_GEMFILE=${{ matrix.gemfile }}
           bundle config path vendor/bundle

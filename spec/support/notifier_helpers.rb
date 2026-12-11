@@ -34,8 +34,12 @@ module NotifierHelpers
     end
   end
 
+  # CI sets ROLLBAR_ACCESS_TOKEN from the repository's Actions secret. The
+  # specs stub api.rollbar.com with WebMock, so a well-formed dummy token is
+  # enough when it isn't set.
   def test_access_token
-    'bfec94a1ede64984b862880224edd0ed'
+    token = ENV['ROLLBAR_ACCESS_TOKEN']
+    token.nil? || token.empty? ? '0' * 32 : token
   end
 
   def reset_configuration
