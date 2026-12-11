@@ -114,6 +114,11 @@ module Rollbar
     # configuration.custom_data_method and will be removed from the extra
     # hash.
     #
+    # If the extra hash contains a symbol key :item_context the value of the
+    # key will be used as the item's context (searchable with `context:`) for
+    # this report only, overriding any context set in the scope, and will be
+    # removed from the extra hash.
+    #
     # @example
     #   begin
     #     foo = bar
@@ -127,20 +132,25 @@ module Rollbar
     # @example
     #   Rollbar.log('error', e, 'This is a description of the exception')
     #
+    # @example
+    #   Rollbar.log('error', e, :item_context => 'queue-a')
+    #
     def log(level, *args)
       return 'disabled' unless enabled?
 
-      message, exception, extra, context = extract_arguments(args)
+      message, exception, extra, context, item_context = extract_arguments(args)
+      notifier = notifier_for_item_context(item_context)
       use_exception_level_filters = use_exception_level_filters?(extra)
       is_uncaught = uncaught?(extra)
 
       return 'ignored' if ignored?(exception, use_exception_level_filters) ||
-                          ignore_before_process?(level, exception, message, extra)
+                          notifier.ignore_before_process?(level, exception, message,
+                                                          extra)
 
       level = lookup_exception_level(level, exception,
                                      use_exception_level_filters)
 
-      ret = report_with_rescue(
+      ret = notifier.report_with_rescue(
         level, message, exception, extra, context, is_uncaught
       )
 
@@ -450,25 +460,33 @@ module Rollbar
     end
 
     def extract_arguments(args)
-      message = exception = extra = context = nil
+      message = exception = extra = context = item_context = nil
 
       args.each do |arg|
         if arg.is_a?(String)
           message = arg
-        elsif arg.is_a?(Exception)
-          exception = arg
-        elsif java_exception?(arg)
+        elsif arg.is_a?(Exception) || java_exception?(arg)
           exception = arg
         elsif arg.is_a?(Hash)
           extra = arg
 
           context = extra.delete :custom_data_method_context
+          item_context = extra.delete :item_context
 
           extra = nil if extra.empty?
         end
       end
 
-      [message, exception, extra, context]
+      [message, exception, extra, context, item_context]
+    end
+
+    # Reports with an :item_context go through a scoped notifier, the same as
+    # Rollbar.scope(:context => ...), so the context overrides the scope's for
+    # that report only and before_process handlers see it in the scope.
+    def notifier_for_item_context(item_context)
+      return self unless item_context
+
+      scope(:context => item_context)
     end
 
     def java_exception?(obj)
