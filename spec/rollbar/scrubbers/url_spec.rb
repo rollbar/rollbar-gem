@@ -36,6 +36,27 @@ describe Rollbar::Scrubbers::URL do
         expect(query['tokenizer']).to eq(['2'])
         expect(query['q']).to eq(['3'])
       end
+
+      context 'after a name that used to sit in the middle of the list' do
+        let(:url) do
+          query = URI.encode_www_form('pin_code' => 1, 'q' => 2)
+
+          "http://foo.com/?#{query}"
+        end
+
+        before do
+          # As when a Regexp from Rails' filter_parameters follows a name the
+          # user added to scrub_fields.
+          options[:scrub_fields] = [:password, :pin, /secret/]
+        end
+
+        it 'still scrubs the keys that name scrubbed before' do
+          query = CGI.parse(URI.parse(subject.call(options)).query)
+
+          expect(query['pin_code'].first).to match(/\A\*+\z/)
+          expect(query['q']).to eq(['2'])
+        end
+      end
     end
 
     context 'cannot scrub URLs' do
