@@ -106,11 +106,13 @@ module Rollbar
     end
 
     def rollbar_headers(env)
+      sensitive_headers = sensitive_headers_list
+
       env.keys.grep(ALLOWED_HEADERS_REGEX).map do |header|
         name = header.gsub(/^HTTP_/, '').split('_').map(&:capitalize).join('-')
         if name == 'Cookie'
           {}
-        elsif sensitive_headers_list.include?(name)
+        elsif sensitive_headers.any? { |sensitive| sensitive === name }
           { name => Rollbar::Scrubbers.scrub_value(env[header]) }
         elsif name == 'X-Forwarded-For' && !Rollbar.configuration.collect_user_ip
           {}
@@ -278,8 +280,11 @@ module Rollbar
         return []
       end
 
-      # Normalize into the expected matching format
+      # Normalize names into the expected matching format. Regexps, such as
+      # the default Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX, match as is.
       Rollbar.configuration.scrub_headers.map do |header|
+        next header if header.is_a?(Regexp)
+
         header.split(/[-_]/).map(&:capitalize).join('-').gsub(/^Http-/, '')
       end
     end

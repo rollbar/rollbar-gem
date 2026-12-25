@@ -18,6 +18,47 @@ describe Rollbar::Scrubbers::URL do
   end
 
   describe '#call' do
+    context 'with a Regexp in scrub_fields' do
+      let(:url) do
+        query = URI.encode_www_form('next_page_token' => 1, 'tokenizer' => 2, 'q' => 3)
+
+        "http://foo.com/?#{query}"
+      end
+
+      before do
+        options[:scrub_fields] = [:password, Rollbar::Scrubbers.words_regex('token')]
+      end
+
+      it 'scrubs keys matching the Regexp anywhere in the key' do
+        query = CGI.parse(URI.parse(subject.call(options)).query)
+
+        expect(query['next_page_token'].first).to match(/\A\*+\z/)
+        expect(query['tokenizer']).to eq(['2'])
+        expect(query['q']).to eq(['3'])
+      end
+
+      context 'after a name that used to sit in the middle of the list' do
+        let(:url) do
+          query = URI.encode_www_form('pin_code' => 1, 'q' => 2)
+
+          "http://foo.com/?#{query}"
+        end
+
+        before do
+          # As when a Regexp from Rails' filter_parameters follows a name the
+          # user added to scrub_fields.
+          options[:scrub_fields] = [:password, :pin, /secret/]
+        end
+
+        it 'still scrubs the keys that name scrubbed before' do
+          query = CGI.parse(URI.parse(subject.call(options)).query)
+
+          expect(query['pin_code'].first).to match(/\A\*+\z/)
+          expect(query['q']).to eq(['2'])
+        end
+      end
+    end
+
     context 'cannot scrub URLs' do
       let(:url) { 'http://user:password@foo.com/some-interesting-path#fragment' }
       let(:new_url) { 'http://user@foo.com/some-interesting-path#fragment' }

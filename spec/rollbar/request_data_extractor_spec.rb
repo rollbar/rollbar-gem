@@ -149,6 +149,62 @@ describe Rollbar::RequestDataExtractor do
       end
     end
 
+    context 'with default scrub headers' do
+      let(:env) do
+        Rack::MockRequest.env_for('/',
+                                  'HTTP_AUTHORIZATION' => 'foo',
+                                  'HTTP_ACCESS_TOKEN' => 'foo',
+                                  'HTTP_X_API_KEY' => 'foo',
+                                  'HTTP_X_REQUEST_ID' => 'abc',
+                                  'HTTP_X_TOKENIZER' => 'whitespace')
+      end
+
+      it 'scrubs headers named after sensitive words' do
+        headers = subject.extract_request_data_from_rack(env)[:headers]
+
+        expect(headers['Authorization']).to match(/^\*+$/)
+        expect(headers['Access-Token']).to match(/^\*+$/)
+        expect(headers['X-Api-Key']).to match(/^\*+$/)
+        expect(headers['X-Request-Id']).to eq('abc')
+        expect(headers['X-Tokenizer']).to eq('whitespace')
+      end
+
+      it 'does not keep a header listed in scrub_whitelist' do
+        allow(Rollbar.configuration).to receive(:scrub_whitelist)
+          .and_return(['Access-Token', :access_token])
+
+        headers = subject.extract_request_data_from_rack(env)[:headers]
+
+        expect(headers['Access-Token']).to match(/^\*+$/)
+      end
+    end
+
+    context 'with scrub headers keeping some headers the defaults scrub' do
+      let(:env) do
+        Rack::MockRequest.env_for('/',
+                                  'HTTP_X_AUTH_REQUEST_EMAIL' => 'me@example.com',
+                                  'HTTP_X_AUTH_REQUEST_USER' => 'me',
+                                  'HTTP_X_AUTH_TOKEN' => 'foo',
+                                  'HTTP_AUTHORIZATION' => 'foo')
+      end
+
+      before do
+        words = Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX
+        sensitive = /\A(?!X-Auth-Request-(?:Email|User)\z).*#{words}/
+        allow(Rollbar.configuration).to receive(:scrub_headers)
+          .and_return(['Authorization', sensitive])
+      end
+
+      it 'keeps the excluded headers and scrubs the rest' do
+        headers = subject.extract_request_data_from_rack(env)[:headers]
+
+        expect(headers['X-Auth-Request-Email']).to eq('me@example.com')
+        expect(headers['X-Auth-Request-User']).to eq('me')
+        expect(headers['X-Auth-Token']).to match(/^\*+$/)
+        expect(headers['Authorization']).to match(/^\*+$/)
+      end
+    end
+
     context 'with invalid utf8 sequence in key' do
       let(:data) do
         File.read(File.expand_path('../../support/encodings/iso_8859_9',

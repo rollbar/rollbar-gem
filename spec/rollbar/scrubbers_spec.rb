@@ -28,4 +28,41 @@ describe Rollbar::Scrubbers do
       end
     end
   end
+
+  describe '.words_regex' do
+    let(:regex) { described_class.words_regex(%w[token api_key]) }
+
+    it 'matches the word alone, between separators or as a camelCase word' do
+      %w[token TOKEN next_page_token token_foo X-Auth-Token user[token] user.token
+         csrfToken JWTToken oauth2Token tokenExpiry tokens
+         api_key apikey api-key apiKey X-Api-Key].each do |name|
+        expect(regex).to match(name), "expected #{name} to match"
+      end
+    end
+
+    it 'does not match the word inside another word' do
+      %w[tokenizer Tokenizer myTokenizer stoken api_keyboard rapikey].each do |name|
+        expect(regex).not_to match(name), "expected #{name} not to match"
+      end
+    end
+  end
+
+  describe 'SENSITIVE_WORDS_REGEX' do
+    let(:regex) { described_class::SENSITIVE_WORDS_REGEX }
+
+    it 'matches common sensitive names' do
+      %w[next_page_token Access-Token X-Auth-Token Authorization Proxy-Authorization
+         auth basic_auth pw newPw pwd pass db_pass ssn user_ssn otp otpCode
+         X-Api-Key private_key aws_credentials sessionId card_number cvv2].each do |name|
+        expect(regex).to match(name), "expected #{name} to match"
+      end
+    end
+
+    it 'does not match short words that are part of longer ones' do
+      %w[tokenizer author authority oauth classname footprint passenger compass
+         passport cache_key primary_key].each do |name|
+        expect(regex).not_to match(name), "expected #{name} not to match"
+      end
+    end
+  end
 end

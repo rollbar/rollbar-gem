@@ -68,10 +68,17 @@ module Rollbar
 
       # Builds a regex to match with any of the received fields.
       # The built regex will also match array params like 'user_ids[]'.
+      # Regexp fields also match anywhere in the key, as they do for params.
+      #
+      # The alternation of every field, in its original order, is kept exactly
+      # as it has always been built, so that no key it scrubbed before stops
+      # being scrubbed: `^` and `$` only anchor its first and last entries.
+      # Regexps are then added as alternatives of their own.
       def build_regex(fields)
         fields_or = fields.map { |field| "#{field}(\\[\\])?" }.join('|')
+        patterns = fields.grep(Regexp).map(&:to_s)
 
-        Regexp.new("^#{fields_or}$")
+        Regexp.new((["^#{fields_or}$"] + patterns).join('|'))
       end
 
       def filter_user(user, scrub_user, randomize_scrub_length)

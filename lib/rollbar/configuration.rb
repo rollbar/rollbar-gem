@@ -1,4 +1,5 @@
 require 'logger'
+require_relative 'scrubbers'
 
 module Rollbar
   class Configuration
@@ -145,13 +146,14 @@ module Rollbar
       @locals = {}
       @scrub_fields = [:passwd, :password, :password_confirmation, :secret,
                        :confirm_password, :password_confirmation, :secret_token,
-                       :api_key, :access_token, :accessToken, :session_id]
+                       :api_key, :access_token, :accessToken, :session_id,
+                       Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]
       @scrub_user = true
       @scrub_password = true
       @randomize_scrub_length = false
       @scrub_whitelist = []
       @uncaught_exception_level = 'error'
-      @scrub_headers = ['Authorization']
+      @scrub_headers = ['Authorization', Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]
       @sidekiq_threshold = 0
       @sidekiq_use_scoped_block = false
       @safely = false

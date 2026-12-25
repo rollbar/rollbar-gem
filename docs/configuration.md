@@ -267,9 +267,46 @@ otherwise reports the error to Rollbar.
 
 ### scrub_fields
 
+**Default** `[:passwd, :password, :password_confirmation, :secret, :confirm_password,
+:secret_token, :api_key, :access_token, :accessToken, :session_id,
+Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]`
+
 Fields to scrub out of the parsed request data. Will scrub from `GET`, `POST`,
 url, and several other locations. Does not currently recurse into the full
 payload.
+
+Names (strings or symbols) scrub any field whose name contains them, ignoring
+case: `:secret` also scrubs `client_secret`. Regexps scrub any field whose name
+they match.
+
+The query string of the reported `url` is the exception for names: there they
+are case sensitive and are only guaranteed to scrub a query parameter named
+exactly that (or `name[]`). So `:pin` scrubs `?pin=1234` but not `?PIN=1234` in
+the URL, even though both are scrubbed from `GET` params. Whether `:pin` also
+scrubs `?user_pin=1234` in the URL depends on where it sits in the list, so
+don't rely on it either way. Regexps match query parameter names the same way
+they match other fields, so to cover every spelling in the URL as well, use a
+regex such as one built with `Rollbar::Scrubbers.words_regex` (below).
+
+`Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` matches the words in
+`Rollbar::Scrubbers::SENSITIVE_WORDS` (`token`, `auth`, `authorization`, `pw`,
+`pass`, `ssn`, `otp`, `api_key`, `private_key`, `cvv`, ...) only as whole words:
+at the start or end of the name, next to a separator (`-`, `_`, `.`, a space,
+`[` or `]`) or a camelCase boundary. So `token` scrubs `token`,
+`next_page_token`, `token_foo` and `csrfToken`, but not `tokenizer`, and `auth`
+scrubs `basic_auth` but not `author`. Multi-word entries match with or without
+a separator (`api_key` also covers `apiKey` and `X-Api-Key`), and a trailing
+plural `s` is allowed.
+
+To scrub your own words the same way, add a regex built with
+`Rollbar::Scrubbers.words_regex`:
+
+```ruby
+config.scrub_fields |= [Rollbar::Scrubbers.words_regex(%w[pin account_number])]
+```
+
+To keep a field these defaults scrub, add it to `scrub_whitelist`. This does not
+apply to headers, see `scrub_headers`.
 
 If set to `[:scrub_all]` it will scrub all fields. It will not scrub anything
 that is in the scrub_whitelist configuration array even if :scrub_all is true.
@@ -309,9 +346,26 @@ or `warning`).
 
 ### scrub_headers
 
-**Default** `["Authentication"]`
+**Default** `['Authorization', Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]`
 
-The headers to scrub.
+The headers to scrub. Names match the whole header name, ignoring case and
+treating `-` and `_` alike. Regexps scrub any header name they match: with the
+defaults, `Access-Token`, `X-Auth-Token`, `X-Api-Key` and `Proxy-Authorization`
+are scrubbed, but `X-Request-Id` is not. See `scrub_fields` for the words
+`SENSITIVE_WORDS_REGEX` matches.
+
+`scrub_whitelist` does not apply to headers. To keep a header the defaults
+scrub, set `scrub_headers` to a list that leaves it out. Header names are
+matched in their reported form, with each word capitalized (`X-Csrf-Token`). For
+example, to keep `X-Auth-Request-Email` and `X-Auth-Request-User` but scrub every
+other sensitive header:
+
+```ruby
+config.scrub_headers = [
+  'Authorization',
+  /\A(?!X-Auth-Request-(?:Email|User)\z).*#{Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX}/
+]
+```
 
 ### sidekiq_threshold
 
