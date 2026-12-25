@@ -305,7 +305,8 @@ To scrub your own words the same way, add a regex built with
 config.scrub_fields |= [Rollbar::Scrubbers.words_regex(%w[pin account_number])]
 ```
 
-To keep a field these defaults scrub, add it to `scrub_whitelist`.
+To keep a field these defaults scrub, add it to `scrub_whitelist`. This does not
+apply to headers, see `scrub_headers`.
 
 If set to `[:scrub_all]` it will scrub all fields. It will not scrub anything
 that is in the scrub_whitelist configuration array even if :scrub_all is true.
@@ -352,6 +353,19 @@ treating `-` and `_` alike. Regexps scrub any header name they match: with the
 defaults, `Access-Token`, `X-Auth-Token`, `X-Api-Key` and `Proxy-Authorization`
 are scrubbed, but `X-Request-Id` is not. See `scrub_fields` for the words
 `SENSITIVE_WORDS_REGEX` matches.
+
+`scrub_whitelist` does not apply to headers. To keep a header the defaults
+scrub, set `scrub_headers` to a list that leaves it out. Header names are
+matched in their reported form, with each word capitalized (`X-Csrf-Token`). For
+example, to keep `X-Auth-Request-Email` and `X-Auth-Request-User` but scrub every
+other sensitive header:
+
+```ruby
+config.scrub_headers = [
+  'Authorization',
+  /\A(?!X-Auth-Request-(?:Email|User)\z).*#{Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX}/
+]
+```
 
 ### sidekiq_threshold
 
