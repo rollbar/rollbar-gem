@@ -279,6 +279,14 @@ Names (strings or symbols) scrub any field whose name contains them, ignoring
 case: `:secret` also scrubs `client_secret`. Regexps scrub any field whose name
 they match.
 
+The query string of the reported `url` is the exception for names: there they
+are case sensitive and are only guaranteed to scrub a query parameter named
+exactly that (or `name[]`), so `:pin` scrubs `?pin=1234` but not `?PIN=1234` or
+`?user_pin=1234` in the URL, even though both are scrubbed from `GET` params.
+Regexps match query parameter names the same way they match other fields, so to
+cover every spelling in the URL as well, use a regex such as one built with
+`Rollbar::Scrubbers.words_regex` (below).
+
 `Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` matches the words in
 `Rollbar::Scrubbers::SENSITIVE_WORDS` (`token`, `auth`, `authorization`, `pw`,
 `pass`, `ssn`, `otp`, `api_key`, `private_key`, `cvv`, ...) only as whole words:
