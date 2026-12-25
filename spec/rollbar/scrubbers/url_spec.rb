@@ -18,6 +18,26 @@ describe Rollbar::Scrubbers::URL do
   end
 
   describe '#call' do
+    context 'with a Regexp in scrub_fields' do
+      let(:url) do
+        query = URI.encode_www_form('next_page_token' => 1, 'tokenizer' => 2, 'q' => 3)
+
+        "http://foo.com/?#{query}"
+      end
+
+      before do
+        options[:scrub_fields] = [:password, Rollbar::Scrubbers.words_regex('token')]
+      end
+
+      it 'scrubs keys matching the Regexp anywhere in the key' do
+        query = CGI.parse(URI.parse(subject.call(options)).query)
+
+        expect(query['next_page_token'].first).to match(/\A\*+\z/)
+        expect(query['tokenizer']).to eq(['2'])
+        expect(query['q']).to eq(['3'])
+      end
+    end
+
     context 'cannot scrub URLs' do
       let(:url) { 'http://user:password@foo.com/some-interesting-path#fragment' }
       let(:new_url) { 'http://user@foo.com/some-interesting-path#fragment' }

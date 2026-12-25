@@ -44,10 +44,13 @@ module Rollbar
       end
 
       def build_fields_regex(config, extra_fields)
-        fields = config.find_all { |f| field_name?(f) }
-        # extra_fields may hold Regexps, e.g. Rails' action_dispatch.parameter_filter,
-        # which is a single precompiled Regexp when precompile_filter_parameters is on.
-        fields += Array(extra_fields).find_all { |f| f.is_a?(Regexp) || field_name?(f) }
+        # Both may hold Regexps: scrub_fields does by default (see
+        # Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX), and so does Rails'
+        # action_dispatch.parameter_filter, which is a single precompiled Regexp
+        # when precompile_filter_parameters is on.
+        fields = (config + Array(extra_fields)).find_all do |f|
+          f.is_a?(Regexp) || field_name?(f)
+        end
 
         return unless fields.any?
 

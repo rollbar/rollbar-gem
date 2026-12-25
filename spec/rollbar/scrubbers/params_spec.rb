@@ -390,6 +390,34 @@ describe Rollbar::Scrubbers::Params do
           expect(subject.call(options)).to be_eql_hash_with_regexes(result)
         end
       end
+
+      context 'with Regexp scrub fields' do
+        let(:scrub_config) { [:secret, Rollbar::Scrubbers.words_regex(%w[token ssn])] }
+        let(:scrubbed) { %w[next_page_token token_foo csrfToken ssn client_secret] }
+        let(:kept) { %w[tokenizer classname] }
+        let(:params) { Hash[(scrubbed + kept).map { |name| [name, 'value'] }] }
+
+        it 'scrubs the parameters matching the regexps' do
+          result = subject.call(options)
+
+          scrubbed.each { |name| expect(result[name]).to match(/\A\*+\z/) }
+          kept.each { |name| expect(result[name]).to eq('value') }
+        end
+      end
+    end
+
+    context 'with the default scrub fields' do
+      let(:scrub_config) { Rollbar::Configuration.new.scrub_fields }
+      let(:scrubbed) { %w[password new_password next_page_token refreshToken pw otp] }
+      let(:kept) { %w[tokenizer author footprint] }
+      let(:params) { Hash[(scrubbed + kept).map { |name| [name, 'value'] }] }
+
+      it 'scrubs sensitive names and leaves the rest' do
+        result = subject.call(options)
+
+        scrubbed.each { |name| expect(result[name]).to match(/\A\*+\z/) }
+        kept.each { |name| expect(result[name]).to eq('value') }
+      end
     end
 
     context 'with :scrub_all option' do

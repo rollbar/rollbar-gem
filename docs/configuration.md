@@ -267,9 +267,36 @@ otherwise reports the error to Rollbar.
 
 ### scrub_fields
 
+**Default** `[:passwd, :password, :password_confirmation, :secret, :confirm_password,
+:secret_token, :api_key, :access_token, :accessToken, :session_id,
+Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]`
+
 Fields to scrub out of the parsed request data. Will scrub from `GET`, `POST`,
 url, and several other locations. Does not currently recurse into the full
 payload.
+
+Names (strings or symbols) scrub any field whose name contains them, ignoring
+case: `:secret` also scrubs `client_secret`. Regexps scrub any field whose name
+they match.
+
+`Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` matches the words in
+`Rollbar::Scrubbers::SENSITIVE_WORDS` (`token`, `auth`, `authorization`, `pw`,
+`pass`, `ssn`, `otp`, `api_key`, `private_key`, `cvv`, ...) only as whole words:
+at the start or end of the name, next to a separator (`-`, `_`, `.`, a space,
+`[` or `]`) or a camelCase boundary. So `token` scrubs `token`,
+`next_page_token`, `token_foo` and `csrfToken`, but not `tokenizer`, and `auth`
+scrubs `basic_auth` but not `author`. Multi-word entries match with or without
+a separator (`api_key` also covers `apiKey` and `X-Api-Key`), and a trailing
+plural `s` is allowed.
+
+To scrub your own words the same way, add a regex built with
+`Rollbar::Scrubbers.words_regex`:
+
+```ruby
+config.scrub_fields |= [Rollbar::Scrubbers.words_regex(%w[pin account_number])]
+```
+
+To keep a field these defaults scrub, add it to `scrub_whitelist`.
 
 If set to `[:scrub_all]` it will scrub all fields. It will not scrub anything
 that is in the scrub_whitelist configuration array even if :scrub_all is true.
@@ -309,9 +336,13 @@ or `warning`).
 
 ### scrub_headers
 
-**Default** `["Authentication"]`
+**Default** `['Authorization', Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX]`
 
-The headers to scrub.
+The headers to scrub. Names match the whole header name, ignoring case and
+treating `-` and `_` alike. Regexps scrub any header name they match: with the
+defaults, `Access-Token`, `X-Auth-Token`, `X-Api-Key` and `Proxy-Authorization`
+are scrubbed, but `X-Request-Id` is not. See `scrub_fields` for the words
+`SENSITIVE_WORDS_REGEX` matches.
 
 ### sidekiq_threshold
 

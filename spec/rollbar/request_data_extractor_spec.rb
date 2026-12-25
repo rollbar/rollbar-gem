@@ -149,6 +149,27 @@ describe Rollbar::RequestDataExtractor do
       end
     end
 
+    context 'with default scrub headers' do
+      let(:env) do
+        Rack::MockRequest.env_for('/',
+                                  'HTTP_AUTHORIZATION' => 'foo',
+                                  'HTTP_ACCESS_TOKEN' => 'foo',
+                                  'HTTP_X_API_KEY' => 'foo',
+                                  'HTTP_X_REQUEST_ID' => 'abc',
+                                  'HTTP_X_TOKENIZER' => 'whitespace')
+      end
+
+      it 'scrubs headers named after sensitive words' do
+        headers = subject.extract_request_data_from_rack(env)[:headers]
+
+        expect(headers['Authorization']).to match(/^\*+$/)
+        expect(headers['Access-Token']).to match(/^\*+$/)
+        expect(headers['X-Api-Key']).to match(/^\*+$/)
+        expect(headers['X-Request-Id']).to eq('abc')
+        expect(headers['X-Tokenizer']).to eq('whitespace')
+      end
+    end
+
     context 'with invalid utf8 sequence in key' do
       let(:data) do
         File.read(File.expand_path('../../support/encodings/iso_8859_9',
