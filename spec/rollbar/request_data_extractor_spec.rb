@@ -188,6 +188,50 @@ describe Rollbar::RequestDataExtractor do
       end
     end
 
+    context 'with a Referer header' do
+      let(:referer) { 'https://example.com/reset?reset_code=foo&user_email=bar&page=2' }
+      let(:env) do
+        env = Rack::MockRequest.env_for('/', 'HTTP_REFERER' => referer)
+        env['action_dispatch.parameter_filter'] = [:user_email]
+        env
+      end
+      let(:headers) { subject.extract_request_data_from_rack(env)[:headers] }
+      let(:query) { Hash[URI.decode_www_form(URI.parse(headers['Referer']).query)] }
+
+      before do
+        allow(Rollbar.configuration).to receive(:scrub_fields).and_return([:reset_code])
+      end
+
+      it 'scrubs its query params as in the request URL' do
+        expect(headers['Referer']).to start_with('https://example.com/reset?')
+        expect(query['reset_code']).to match(/\A\*+\z/)
+        expect(query['user_email']).to match(/\A\*+\z/)
+        expect(query['page']).to eq('2')
+      end
+
+      it 'keeps the params in scrub_whitelist' do
+        allow(Rollbar.configuration).to receive(:scrub_whitelist)
+          .and_return([:reset_code])
+
+        expect(query['reset_code']).to eq('foo')
+        expect(query['user_email']).to match(/\A\*+\z/)
+      end
+
+      it 'scrubs the whole value when Referer is in scrub_headers' do
+        allow(Rollbar.configuration).to receive(:scrub_headers).and_return(['Referer'])
+
+        expect(headers['Referer']).to match(/\A\*+\z/)
+      end
+
+      context 'without a query string' do
+        let(:referer) { 'https://example.com/some%20page' }
+
+        it 'reports it unchanged' do
+          expect(headers['Referer']).to eq(referer)
+        end
+      end
+    end
+
     context 'with multiple IP addresses in headers and in user ip' do
       let(:env) do
         Rack::MockRequest.env_for('/',

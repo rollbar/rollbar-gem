@@ -126,6 +126,9 @@ module Rollbar
               Rollbar.configuration.collect_user_ip &&
               Rollbar.configuration.anonymize_user_ip
           { name => Rollbar::Util::IPAnonymizer.anonymize_ip(env[header]) }
+        elsif name == 'Referer'
+          # Usually a URL of the same app, with the same sensitive params.
+          { name => scrub_url(env[header], sensitive_params_list(env)) }
         else
           { name => env[header] }
         end
