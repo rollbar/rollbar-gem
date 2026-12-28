@@ -296,7 +296,9 @@ at the start or end of the name, next to a separator (`-`, `_`, `.`, a space,
 `next_page_token`, `token_foo` and `csrfToken`, but not `tokenizer`, and `auth`
 scrubs `basic_auth` but not `author`. Multi-word entries match with or without
 a separator (`api_key` also covers `apiKey` and `X-Api-Key`), and a trailing
-plural `s` is allowed.
+plural `s` is allowed. Names written as one lowercase word, such as `authtoken`,
+are only scrubbed if the list has them as a multi-word entry (`auth_token`), as it
+does for the common ones.
 
 To scrub your own words the same way, add a regex built with
 `Rollbar::Scrubbers.words_regex`:
@@ -368,6 +370,9 @@ config.scrub_headers = [
   /\A(?!X-Auth-Request-(?:Email|User)\z).*#{Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX}/
 ]
 ```
+
+A header sent in camelCase loses its word boundaries: `X-PinCode` is reported as
+`X-Pincode`. To scrub it with `words_regex`, use the word `pin_code`, not `pin`.
 
 ### sidekiq_threshold
 

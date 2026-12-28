@@ -169,6 +169,20 @@ describe Rollbar::RequestDataExtractor do
         expect(headers['X-Tokenizer']).to eq('whitespace')
       end
 
+      # Rack upcases header names, so X-CSRFToken is reported as X-Csrftoken and
+      # its words can't be told apart by case.
+      it 'scrubs sensitive headers sent without a separator between words' do
+        names = %w[AccessToken X-AuthToken X-CSRFToken X-RefreshToken X-ClientSecret]
+        names.each { |name| env["HTTP_#{name.upcase.tr('-', '_')}"] = 'foo' }
+
+        headers = subject.extract_request_data_from_rack(env)[:headers]
+
+        %w[Accesstoken X-Authtoken X-Csrftoken X-Refreshtoken
+           X-Clientsecret].each do |name|
+          expect(headers[name]).to match(/^\*+$/), "expected #{name} to be scrubbed"
+        end
+      end
+
       it 'does not keep a header listed in scrub_whitelist' do
         allow(Rollbar.configuration).to receive(:scrub_whitelist)
           .and_return(['Access-Token', :access_token])

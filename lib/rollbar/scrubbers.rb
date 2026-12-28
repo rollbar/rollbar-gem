@@ -17,11 +17,19 @@ module Rollbar
     # `csrfToken` and the `Access-Token` header, but leaves `tokenizer` alone.
     # Multi-word entries match with or without a separator: `api_key` covers
     # `apikey`, `api-key` and `apiKey`. A trailing plural `s` is allowed.
+    #
+    # The `*_token` and `*_secret` entries are for names written as one lowercase
+    # word, where `token` and `secret` aren't whole words. That includes headers:
+    # Rack upcases their names, so `X-CSRFToken` gets here as `X-Csrftoken`.
     SENSITIVE_WORDS = %w[
       token auth authorization jwt otp
-      pw pwd pass passwd password passphrase secret credential
-      api_key access_key private_key session_id
-      ssn card_number cc_number cvv cvv2 cvc cvc2
+      access_token api_token auth_token bearer_token csrf_token id_token
+      refresh_token session_token user_token xsrf_token
+      pw pwd pass passwd password passphrase passcode secret credential
+      api_secret app_secret client_secret
+      api_key access_key encryption_key private_key secret_key signing_key
+      session_id
+      ssn credit_card card_number cc_number cvv cvv2 cvc cvc2
     ].freeze
 
     module_function

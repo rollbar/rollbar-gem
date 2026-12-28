@@ -53,7 +53,16 @@ describe Rollbar::Scrubbers do
     it 'matches common sensitive names' do
       %w[next_page_token Access-Token X-Auth-Token Authorization Proxy-Authorization
          auth basic_auth pw newPw pwd pass db_pass ssn user_ssn otp otpCode
-         X-Api-Key private_key aws_credentials sessionId card_number cvv2].each do |name|
+         X-Api-Key private_key aws_credentials sessionId card_number cvv2
+         passcode credit_card creditCard encryption_key signing_key].each do |name|
+        expect(regex).to match(name), "expected #{name} to match"
+      end
+    end
+
+    it 'matches common compound names written without a separator' do
+      %w[accesstoken apitoken authtoken bearertoken csrftoken idtoken refreshtoken
+         sessiontoken usertoken xsrftoken apisecret appsecret clientsecret
+         secretkey].each do |name|
         expect(regex).to match(name), "expected #{name} to match"
       end
     end
