@@ -242,6 +242,21 @@ describe Rollbar::Scrubbers::URL do
       end
     end
 
+    context 'with a Regexp in the whitelist' do
+      let(:url) { 'http://foo.com/?max_tokens=1&page=2&access_token=3' }
+      let(:whitelist) { [:page, /_tokens\z/] }
+
+      before { options[:scrub_fields] = [:page, /token/] }
+
+      it 'keeps the keys matching the Regexp and scrubs the rest' do
+        query = CGI.parse(URI.parse(subject.call(options)).query)
+
+        expect(query['max_tokens']).to eq(['1'])
+        expect(query['page']).to eq(['2'])
+        expect(query['access_token'].first).to match(/\A\*+\z/)
+      end
+    end
+
     context 'in whitelist mode' do
       let(:whitelist) { [:user, :secret] }
 

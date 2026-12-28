@@ -47,10 +47,11 @@ module Rollbar
       end
 
       def build_whitelist_regex(whitelist)
-        fields = whitelist.find_all { |f| f.is_a?(String) || f.is_a?(Symbol) }
-        return unless fields.any?
+        patterns = whitelist.grep(Regexp)
+        names = whitelist.grep(String) + whitelist.grep(Symbol)
+        patterns += names.map { |name| /\A#{Regexp.escape(name.to_s)}\z/ }
 
-        Regexp.new(fields.map { |val| /\A#{Regexp.escape(val.to_s)}\z/ }.join('|'))
+        Regexp.new(patterns.join('|')) if patterns.any?
       end
 
       def filter(url, regex, scrub_user, scrub_password, randomize_scrub_length,

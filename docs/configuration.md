@@ -313,7 +313,9 @@ that is in the scrub_whitelist configuration array even if :scrub_all is true.
 
 ### scrub_whitelist
 
-Set the list of fields to be whitelisted when `scrub_fields` is set to `[:scrub_all]`.
+Fields to keep even though `scrub_fields` would scrub them, including when it is
+set to `[:scrub_all]`. Applies to the same places as `scrub_fields`, including the
+query string of the reported `url`, but not to headers (see `scrub_headers`).
 
 Supports regex entries for partial matching e.g. `[:foo, /\A.+_id\z/, :bar]`
 
