@@ -200,6 +200,29 @@ describe Rollbar::Scrubbers::URL do
 
             expect(subject.call(options)).to match(expected_url)
           end
+
+          context 'with a whitelisted name inside the key' do
+            let(:options) do
+              {
+                :url => url,
+                :scrub_fields => [:pin, /\A.+_token\z/],
+                :whitelist => [:next_page_token],
+                :randomize_scrub_length => true
+              }
+            end
+            let(:url) do
+              'http://foo.com/some-interesting-path?filters[next_page_token]=abc' \
+              '&filters[api_token]=abc&next_page_token[]=abc#fragment'
+            end
+
+            it 'keeps the whitelisted names visible, as in params' do
+              expected_url = %r{http://foo.com/some-interesting-path\?
+                filters\[next_page_token\]=abc&filters\[api_token\]=\*{3,8}
+                &next_page_token\[\]=abc#fragment}x
+
+              expect(subject.call(options)).to match(expected_url)
+            end
+          end
         end
       end
 

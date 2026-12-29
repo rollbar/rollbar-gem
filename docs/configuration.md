@@ -334,6 +334,10 @@ A regex keeps every name it matches, sensitive ones too: `/\A.+_id\z/` also keep
 `session_id`, in the params and in the `url`. To leave a name out, use a regex such
 as `/\A(?!session_id\z).+_id\z/`.
 
+In the `url`, a name inside an array or nested query parameter is kept too when
+a `scrub_fields` regex matches only that name, as it is in the params:
+whitelisting `next_page_token` keeps `?filters[next_page_token]=...` visible.
+
 ### scrub_user
 
 **Default** `true`
