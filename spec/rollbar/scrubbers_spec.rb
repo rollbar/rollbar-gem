@@ -74,4 +74,55 @@ describe Rollbar::Scrubbers do
       end
     end
   end
+
+  describe '.cached_regex' do
+    before { described_class.instance_variable_set(:@regex_cache, {}.freeze) }
+
+    def build(kind, fields)
+      described_class.cached_regex(kind, fields) do
+        @builds = @builds.to_i + 1
+        Regexp.new(fields.join('|'))
+      end
+    end
+
+    it 'builds the regex of a list only once' do
+      regexes = Array.new(3) { build(:params, [:foo, 'bar', /baz/]) }
+
+      expect(regexes.uniq).to eq([Regexp.new("foo|bar|#{/baz/}")])
+      expect(@builds).to eq(1)
+    end
+
+    it 'caches a nil result' do
+      calls = 0
+      2.times { described_class.cached_regex(:params, []) { (calls += 1) && nil } }
+
+      expect(calls).to eq(1)
+    end
+
+    it 'builds one regex per kind' do
+      build(:params, [:foo])
+      build(:url, [:foo])
+
+      expect(@builds).to eq(2)
+    end
+
+    it 'builds the regex again when the list or one of its names is changed in place' do
+      name = 'foo'.dup
+      fields = [name]
+
+      expect(build(:params, fields)).to eq(/foo/)
+      fields << :bar
+      expect(build(:params, fields)).to eq(/foo|bar/)
+      name << 'd'
+      expect(build(:params, fields)).to eq(/food|bar/)
+    end
+
+    it 'does not grow past its limit' do
+      limit = described_class::REGEX_CACHE_LIMIT
+      (limit * 2 + 1).times { |i| build(:params, ["field#{i}"]) }
+
+      expect(described_class.instance_variable_get(:@regex_cache).size).to be <= limit
+      expect(build(:params, ['field0'])).to eq(/field0/)
+    end
+  end
 end

@@ -255,6 +255,17 @@ describe Rollbar::Scrubbers::URL do
         expect(query['page']).to eq(['2'])
         expect(query['access_token'].first).to match(/\A\*+\z/)
       end
+
+      it 'scrubs a name the Regexp leaves out' do
+        options[:url] = 'http://foo.com/?user_id=1&session_id=2'
+        options[:scrub_fields] = [:user_id, :session_id]
+        options[:whitelist] = [/\A(?!session_id\z).*_id\z/]
+
+        query = CGI.parse(URI.parse(subject.call(options)).query)
+
+        expect(query['user_id']).to eq(['1'])
+        expect(query['session_id'].first).to match(/\A\*+\z/)
+      end
     end
 
     context 'in whitelist mode' do

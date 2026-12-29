@@ -2,6 +2,7 @@ require 'cgi'
 require 'uri'
 
 require 'rollbar/language_support'
+require 'rollbar/scrubbers'
 
 module Rollbar
   module Scrubbers
@@ -21,7 +22,7 @@ module Rollbar
                options[:scrub_password],
                options.fetch(:randomize_scrub_length, true),
                options[:scrub_fields].include?(SCRUB_ALL),
-               build_whitelist_regex(options[:whitelist] || []))
+               Rollbar::Scrubbers.whitelist_regex(options[:whitelist] || []))
       rescue StandardError => e
         message = '[Rollbar] There was an error scrubbing the url: ' \
           "#{e}, options: #{options.inspect}"
@@ -46,14 +47,6 @@ module Rollbar
         url.each_char.map { |c| c.ascii_only? ? c : CGI.escape(c) }.join
       end
 
-      def build_whitelist_regex(whitelist)
-        patterns = whitelist.grep(Regexp)
-        names = whitelist.grep(String) + whitelist.grep(Symbol)
-        patterns += names.map { |name| /\A#{Regexp.escape(name.to_s)}\z/ }
-
-        Regexp.new(patterns.join('|')) if patterns.any?
-      end
-
       def filter(url, regex, scrub_user, scrub_password, randomize_scrub_length,
                  scrub_all, whitelist)
         uri = URI.parse(url)
@@ -76,10 +69,12 @@ module Rollbar
       # being scrubbed: `^` and `$` only anchor its first and last entries.
       # Regexps are then added as alternatives of their own.
       def build_regex(fields)
-        fields_or = fields.map { |field| "#{field}(\\[\\])?" }.join('|')
-        patterns = fields.grep(Regexp).map(&:to_s)
+        Rollbar::Scrubbers.cached_regex(:url_fields, fields) do
+          fields_or = fields.map { |field| "#{field}(\\[\\])?" }.join('|')
+          patterns = fields.grep(Regexp).map(&:to_s)
 
-        Regexp.new((["^#{fields_or}$"] + patterns).join('|'))
+          Regexp.new((["^#{fields_or}$"] + patterns).join('|'))
+        end
       end
 
       def filter_user(user, scrub_user, randomize_scrub_length)

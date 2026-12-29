@@ -62,5 +62,47 @@ module Rollbar
     end
 
     SENSITIVE_WORDS_REGEX = words_regex(SENSITIVE_WORDS)
+
+    # Every report scrubs with the same few lists, so this only has to hold those.
+    # The limit is for lists that change on every call.
+    REGEX_CACHE_LIMIT = 20
+
+    @regex_cache = {}.freeze
+
+    # Returns the Regexp the block builds from +fields+, building it only the
+    # first time. Compiling the combined Regexp of a scrubber costs far more than
+    # matching with it.
+    #
+    # +kind+ tells apart the Regexps that are built differently from the same
+    # list. A list changed in place, as in `scrub_fields << :pin`, is a new key.
+    #
+    # The cache is replaced, never modified, so threads can read it without a
+    # lock. Two threads storing at once can only lose an entry, to be built again.
+    def self.cached_regex(kind, fields)
+      cache = @regex_cache
+      cache.fetch([kind, fields]) do
+        regex = yield
+        cache = {} if cache.size >= REGEX_CACHE_LIMIT
+        key = [kind, fields.map { |field| field.is_a?(String) ? field.dup : field }]
+        @regex_cache = cache.merge(key => regex).freeze
+
+        regex
+      end
+    end
+
+    # Builds the Regexp for scrub_whitelist: names match exactly, Regexps match
+    # as they are. Returns nil if there is nothing to match.
+    def self.whitelist_regex(whitelist)
+      fields = whitelist.find_all do |field|
+        field.is_a?(String) || field.is_a?(Symbol) || field.is_a?(Regexp)
+      end
+      return unless fields.any?
+
+      cached_regex(:whitelist, fields) do
+        Regexp.new(fields.map do |field|
+                     field.is_a?(Regexp) ? field : /\A#{Regexp.escape(field.to_s)}\z/
+                   end.join('|'))
+      end
+    end
   end
 end

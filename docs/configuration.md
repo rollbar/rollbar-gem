@@ -321,6 +321,10 @@ query string of the reported `url`, but not to headers (see `scrub_headers`).
 
 Supports regex entries for partial matching e.g. `[:foo, /\A.+_id\z/, :bar]`
 
+A regex keeps every name it matches, sensitive ones too: `/\A.+_id\z/` also keeps
+`session_id`, in the params and in the `url`. To leave a name out, use a regex such
+as `/\A(?!session_id\z).+_id\z/`.
+
 ### scrub_user
 
 **Default** `true`

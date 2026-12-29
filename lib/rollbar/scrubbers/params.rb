@@ -39,7 +39,7 @@ module Rollbar
         {
           :fields_regex => build_fields_regex(ary_config, extra_fields),
           :scrub_all => ary_config.include?(SCRUB_ALL),
-          :whitelist => build_whitelist_regex(whitelist)
+          :whitelist => Rollbar::Scrubbers.whitelist_regex(whitelist)
         }
       end
 
@@ -54,24 +54,15 @@ module Rollbar
 
         return unless fields.any?
 
-        Regexp.new(fields.map do |val|
-                     val.is_a?(Regexp) ? val.to_s : Regexp.escape(val.to_s)
-                   end.join('|'), true)
+        Rollbar::Scrubbers.cached_regex(:params_fields, fields) do
+          Regexp.new(fields.map do |val|
+                       val.is_a?(Regexp) ? val.to_s : Regexp.escape(val.to_s)
+                     end.join('|'), true)
+        end
       end
 
       def field_name?(field)
         field.is_a?(String) || field.is_a?(Symbol)
-      end
-
-      def build_whitelist_regex(whitelist)
-        fields = whitelist.find_all do |f|
-          f.is_a?(String) || f.is_a?(Symbol) || f.is_a?(Regexp)
-        end
-        return unless fields.any?
-
-        Regexp.new(fields.map do |val|
-                     val.is_a?(Regexp) ? val : /\A#{Regexp.escape(val.to_s)}\z/
-                   end.join('|'))
       end
 
       def scrub(params, options)

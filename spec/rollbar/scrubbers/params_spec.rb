@@ -418,6 +418,36 @@ describe Rollbar::Scrubbers::Params do
         scrubbed.each { |name| expect(result[name]).to match(/\A\*+\z/) }
         kept.each { |name| expect(result[name]).to eq('value') }
       end
+
+      it 'scrubs a name added to the same list after a first call' do
+        expect(subject.call(options)['author']).to eq('value')
+
+        scrub_config << :author
+
+        expect(subject.call(options)['author']).to match(/\A\*+\z/)
+      end
+
+      context 'with the whitelist of the upgrade notes' do
+        let(:whitelist) { [:auth_method, /\A(?:max|total)_tokens\z/, :credentials] }
+        let(:params) do
+          {
+            'auth_method' => 'saml',
+            'max_tokens' => 100,
+            'access_tokens' => 'foo',
+            'credentials' => { 'region' => 'us-east-1', 'password' => 'foo' }
+          }
+        end
+
+        it 'keeps the whitelisted names and scrubs the rest, also inside hashes' do
+          result = subject.call(options)
+
+          expect(result['auth_method']).to eq('saml')
+          expect(result['max_tokens']).to eq(100)
+          expect(result['access_tokens']).to match(/\A\*+\z/)
+          expect(result['credentials']['region']).to eq('us-east-1')
+          expect(result['credentials']['password']).to match(/\A\*+\z/)
+        end
+      end
     end
 
     context 'with :scrub_all option' do
