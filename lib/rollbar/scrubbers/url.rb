@@ -15,14 +15,15 @@ module Rollbar
 
       def call(options = {})
         url = ascii_encode(options[:url])
+        whitelist = Rollbar::Scrubbers.whitelist_regex(options[:whitelist] || [])
 
         filter(url,
-               build_regex(options[:scrub_fields]),
+               build_regex(options[:scrub_fields], whitelist),
                options[:scrub_user],
                options[:scrub_password],
                options.fetch(:randomize_scrub_length, true),
                options[:scrub_fields].include?(SCRUB_ALL),
-               Rollbar::Scrubbers.whitelist_regex(options[:whitelist] || []))
+               whitelist)
       rescue StandardError => e
         message = '[Rollbar] There was an error scrubbing the url: ' \
           "#{e}, options: #{options.inspect}"
@@ -60,21 +61,33 @@ module Rollbar
         uri.to_s
       end
 
-      # Builds a regex to match with any of the received fields.
+      # Builds a matcher for any of the received fields.
       # The built regex will also match array params like 'user_ids[]'.
-      # Regexp fields also match anywhere in the key, as they do for params.
+      # Regexp fields are matched as given, like Rails' filter_parameters: against
+      # the whole key and against each name in it as Rack would parse it, so
+      # /\A.+_token\z/ matches 'api_token[]' ('api_token') and 'user[api_token]'
+      # ('user', 'api_token'), as it does for params. As for params, a name in
+      # scrub_whitelist is not scrubbed for matching a Regexp, so with
+      # /\A.+_token\z/ whitelisting 'next_page_token' keeps
+      # 'filters[next_page_token]' visible. A Regexp that also matches the whole
+      # key, as SENSITIVE_WORDS_REGEX does, still scrubs it unless the whole key
+      # is whitelisted.
       #
       # The alternation of every field, in its original order, is kept exactly
       # as it has always been built, so that no key it scrubbed before stops
       # being scrubbed: `^` and `$` only anchor its first and last entries.
-      # Regexps are then added as alternatives of their own.
-      def build_regex(fields)
-        Rollbar::Scrubbers.cached_regex(:url_fields, fields) do
-          fields_or = fields.map { |field| "#{field}(\\[\\])?" }.join('|')
-          patterns = fields.grep(Regexp).map(&:to_s)
-
-          Regexp.new((["^#{fields_or}$"] + patterns).join('|'))
+      def build_regex(fields, whitelist)
+        names_regex, regex = Rollbar::Scrubbers.cached_regex(:url_fields, fields) do
+          [Regexp.new("^#{fields.map { |field| "#{field}(\\[\\])?" }.join('|')}$"),
+           Regexp.union(fields.grep(Regexp))]
         end
+        ->(key) { names_regex === key || name_match?(key, regex, whitelist) }
+      end
+
+      # Tests the whole key, and each name in it as Rack parses it:
+      # 'user[api_token][]' has the names 'user' and 'api_token'.
+      def name_match?(key, regex, whitelist)
+        [key, *key.scan(/[^\[\]]+/)].any? { |n| regex === n && !(whitelist === n) }
       end
 
       def filter_user(user, scrub_user, randomize_scrub_length)

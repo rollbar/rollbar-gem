@@ -285,8 +285,10 @@ exactly that (or `name[]`). So `:pin` scrubs `?pin=1234` but not `?PIN=1234` in
 the URL, even though both are scrubbed from `GET` params. Whether `:pin` also
 scrubs `?user_pin=1234` in the URL depends on where it sits in the list, so
 don't rely on it either way. Regexps match query parameter names the same way
-they match other fields, so to cover every spelling in the URL as well, use a
-regex such as one built with `Rollbar::Scrubbers.words_regex` (below).
+they match other fields, and also each name inside an array or nested parameter,
+so `/\A.+_token\z/` scrubs `?api_token[]=...` and `?user[api_token]=...`. To
+cover every spelling in the URL as well, use a regex such as one built with
+`Rollbar::Scrubbers.words_regex` (below).
 
 `Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` matches the words in
 `Rollbar::Scrubbers::SENSITIVE_WORDS` (`token`, `auth`, `authorization`, `pw`,
@@ -310,6 +312,13 @@ config.scrub_fields |= [Rollbar::Scrubbers.words_regex(%w[pin account_number])]
 To keep a field these defaults scrub, add it to `scrub_whitelist`. This does not
 apply to headers, see `scrub_headers`.
 
+Because regex entries are supported, e.g. `[:password, /email/, /\A.+_token\z/]`,
+Rails' filter parameters can be added as they are:
+
+```ruby
+config.scrub_fields |= Rails.application.config.filter_parameters
+```
+
 If set to `[:scrub_all]` it will scrub all fields. It will not scrub anything
 that is in the scrub_whitelist configuration array even if :scrub_all is true.
 
@@ -324,6 +333,20 @@ Supports regex entries for partial matching e.g. `[:foo, /\A.+_id\z/, :bar]`
 A regex keeps every name it matches, sensitive ones too: `/\A.+_id\z/` also keeps
 `session_id`, in the params and in the `url`. To leave a name out, use a regex such
 as `/\A(?!session_id\z).+_id\z/`.
+
+In the `url`, a name inside an array or nested query parameter is kept too when
+a `scrub_fields` regex matches only that name, as it is in the params: with
+`/\A.+_token\z/` in `scrub_fields`, whitelisting `next_page_token` keeps
+`?filters[next_page_token]=...` visible. A regex that also matches the whole
+key still scrubs it in the `url`. The default
+`Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` does, because it treats `[` and `]`
+as separators, so with the defaults `?filters[next_page_token]=...` and
+`?next_page_token[]=...` stay scrubbed in the `url` even though they are kept
+in the params. To keep them in the `url` too, also whitelist the whole key:
+
+```ruby
+config.scrub_whitelist |= [:next_page_token, 'filters[next_page_token]', 'next_page_token[]']
+```
 
 ### scrub_user
 
