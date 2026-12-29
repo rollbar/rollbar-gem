@@ -67,8 +67,11 @@ module Rollbar
       # the whole key and against each name in it as Rack would parse it, so
       # /\A.+_token\z/ matches 'api_token[]' ('api_token') and 'user[api_token]'
       # ('user', 'api_token'), as it does for params. As for params, a name in
-      # scrub_whitelist is not scrubbed for matching a Regexp, so whitelisting
-      # 'next_page_token' keeps 'filters[next_page_token]' visible.
+      # scrub_whitelist is not scrubbed for matching a Regexp, so with
+      # /\A.+_token\z/ whitelisting 'next_page_token' keeps
+      # 'filters[next_page_token]' visible. A Regexp that also matches the whole
+      # key, as SENSITIVE_WORDS_REGEX does, still scrubs it unless the whole key
+      # is whitelisted.
       #
       # The alternation of every field, in its original order, is kept exactly
       # as it has always been built, so that no key it scrubbed before stops

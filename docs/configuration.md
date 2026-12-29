@@ -335,8 +335,18 @@ A regex keeps every name it matches, sensitive ones too: `/\A.+_id\z/` also keep
 as `/\A(?!session_id\z).+_id\z/`.
 
 In the `url`, a name inside an array or nested query parameter is kept too when
-a `scrub_fields` regex matches only that name, as it is in the params:
-whitelisting `next_page_token` keeps `?filters[next_page_token]=...` visible.
+a `scrub_fields` regex matches only that name, as it is in the params: with
+`/\A.+_token\z/` in `scrub_fields`, whitelisting `next_page_token` keeps
+`?filters[next_page_token]=...` visible. A regex that also matches the whole
+key still scrubs it in the `url`. The default
+`Rollbar::Scrubbers::SENSITIVE_WORDS_REGEX` does, because it treats `[` and `]`
+as separators, so with the defaults `?filters[next_page_token]=...` and
+`?next_page_token[]=...` stay scrubbed in the `url` even though they are kept
+in the params. To keep them in the `url` too, also whitelist the whole key:
+
+```ruby
+config.scrub_whitelist |= [:next_page_token, 'filters[next_page_token]', 'next_page_token[]']
+```
 
 ### scrub_user
 

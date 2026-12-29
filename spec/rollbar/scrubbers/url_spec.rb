@@ -222,6 +222,40 @@ describe Rollbar::Scrubbers::URL do
 
               expect(subject.call(options)).to match(expected_url)
             end
+
+            context 'with the default scrub fields' do
+              let(:options) do
+                {
+                  :url => url,
+                  :scrub_fields => Rollbar::Configuration.new.scrub_fields,
+                  :whitelist => whitelist,
+                  :randomize_scrub_length => true
+                }
+              end
+              let(:whitelist) { [:next_page_token] }
+
+              it 'still scrubs the keys the default regex matches as a whole' do
+                expected_url = %r{http://foo.com/some-interesting-path\?
+                  filters\[next_page_token\]=\*{3,8}&filters\[api_token\]=\*{3,8}
+                  &next_page_token\[\]=\*{3,8}#fragment}x
+
+                expect(subject.call(options)).to match(expected_url)
+              end
+
+              context 'with the whole keys whitelisted' do
+                let(:whitelist) do
+                  [:next_page_token, 'filters[next_page_token]', 'next_page_token[]']
+                end
+
+                it 'keeps them visible' do
+                  expected_url = %r{http://foo.com/some-interesting-path\?
+                    filters\[next_page_token\]=abc&filters\[api_token\]=\*{3,8}
+                    &next_page_token\[\]=abc#fragment}x
+
+                  expect(subject.call(options)).to match(expected_url)
+                end
+              end
+            end
           end
         end
       end
