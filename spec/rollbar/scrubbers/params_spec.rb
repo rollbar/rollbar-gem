@@ -404,6 +404,34 @@ describe Rollbar::Scrubbers::Params do
           kept.each { |name| expect(result[name]).to eq('value') }
         end
       end
+
+      context 'with Regexp scrub fields from Rails filter_parameters' do
+        let(:scrub_config) { [:pin, /email/, /\ACaseSensitive\z/] }
+        let(:params) do
+          {
+            :foo => 'bar',
+            :pin => '1234',
+            :user_email => 'foo@bar.com',
+            :nested => { :email_address => 'foo@bar.com' },
+            :CaseSensitive => 'value',
+            :casesensitive => 'value'
+          }
+        end
+        let(:result) do
+          {
+            :foo => 'bar',
+            :pin => /\*+/,
+            :user_email => /\*+/,
+            :nested => { :email_address => /\*+/ },
+            :CaseSensitive => /\*+/,
+            :casesensitive => 'value'
+          }
+        end
+
+        it 'scrubs the parameters matching the regexps' do
+          expect(subject.call(options)).to be_eql_hash_with_regexes(result)
+        end
+      end
     end
 
     context 'with the default scrub fields' do

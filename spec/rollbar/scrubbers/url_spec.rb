@@ -159,6 +159,50 @@ describe Rollbar::Scrubbers::URL do
         end
       end
 
+      context 'with Regexp scrub fields' do
+        let(:options) do
+          {
+            :url => url,
+            :scrub_fields => [/email/, :pin, -> {}, /\ACaseSensitive\z/],
+            :randomize_scrub_length => true
+          }
+        end
+        let(:url) do
+          'http://foo.com/some-interesting-path?foo=bar&pin=1234' \
+          '&user_email=foo@bar.com&CaseSensitive=a&casesensitive=b#fragment'
+        end
+
+        it 'filters the params matching the regexps' do
+          expected_url = %r{http://foo.com/some-interesting-path\?foo=bar
+            &pin=\*{3,8}&user_email=\*{3,8}&CaseSensitive=\*{3,8}
+            &casesensitive=b#fragment}x
+
+          expect(subject.call(options)).to match(expected_url)
+        end
+
+        context 'with array and nested params' do
+          let(:options) do
+            {
+              :url => url,
+              :scrub_fields => [:pin, /email/, /\A.+_token\z/],
+              :randomize_scrub_length => true
+            }
+          end
+          let(:url) do
+            'http://foo.com/some-interesting-path?api_token[]=abc' \
+            '&user[api_token]=abc&user[name]=foo&token_count=1#fragment'
+          end
+
+          it 'matches the regexps against each param name' do
+            expected_url = %r{http://foo.com/some-interesting-path\?
+              api_token\[\]=\*{3,8}&user\[api_token\]=\*{3,8}
+              &user\[name\]=foo&token_count=1#fragment}x
+
+            expect(subject.call(options)).to match(expected_url)
+          end
+        end
+      end
+
       context 'with no-random scrub length' do
         let(:options) do
           {

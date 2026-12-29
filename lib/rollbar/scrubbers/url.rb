@@ -60,20 +60,26 @@ module Rollbar
         uri.to_s
       end
 
-      # Builds a regex to match with any of the received fields.
+      # Builds a matcher for any of the received fields.
       # The built regex will also match array params like 'user_ids[]'.
-      # Regexp fields also match anywhere in the key, as they do for params.
+      # Regexp fields are matched as given, like Rails' filter_parameters: against
+      # the whole key and against each name in it as Rack would parse it, so
+      # /\A.+_token\z/ matches 'api_token[]' ('api_token') and 'user[api_token]'
+      # ('user', 'api_token'), as it does for params.
       #
       # The alternation of every field, in its original order, is kept exactly
       # as it has always been built, so that no key it scrubbed before stops
       # being scrubbed: `^` and `$` only anchor its first and last entries.
-      # Regexps are then added as alternatives of their own.
       def build_regex(fields)
         Rollbar::Scrubbers.cached_regex(:url_fields, fields) do
           fields_or = fields.map { |field| "#{field}(\\[\\])?" }.join('|')
-          patterns = fields.grep(Regexp).map(&:to_s)
+          names_regex = Regexp.new("^#{fields_or}$")
+          next names_regex if fields.grep(Regexp).empty?
 
-          Regexp.new((["^#{fields_or}$"] + patterns).join('|'))
+          regex = Regexp.union(fields.grep(Regexp))
+          lambda do |key|
+            names_regex === key || [key, *key.scan(/[^\[\]]+/)].any? { |k| regex === k }
+          end
         end
       end
 
