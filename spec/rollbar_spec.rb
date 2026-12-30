@@ -201,6 +201,64 @@ describe Rollbar do
         notifier.log('error', exception, extra_data, 'exception description')
       end
 
+      # GitHub issue #1101: setting the item's context for a single report.
+      context 'with a context for a single report' do
+        # Repro: :context is ordinary extra data, so the item's context stays empty.
+        it 'keeps a plain :context key as extra data' do
+          result = Rollbar.error(exception, :context => 'queue-a')
+
+          expect(result).not_to have_key(:context)
+          expect(result[:body][:trace][:extra][:context]).to eq('queue-a')
+        end
+
+        it 'sets the item context from :item_context' do
+          result = Rollbar.error(exception, :item_context => 'queue-a')
+
+          expect(result[:context]).to eq('queue-a')
+          expect(result[:body][:trace]).not_to have_key(:extra)
+        end
+
+        it 'keeps the rest of the extra data' do
+          result = Rollbar.error(exception, :item_context => 'queue-a', :foo => 'bar')
+
+          expect(result[:context]).to eq('queue-a')
+          expect(result[:body][:trace][:extra]).to eq(:foo => 'bar')
+        end
+
+        it 'sets the item context on a message report' do
+          result = Rollbar.info('Queue drained', :item_context => 'queue-a')
+
+          expect(result[:context]).to eq('queue-a')
+          expect(result[:body][:message]).not_to have_key(:extra)
+        end
+
+        it 'overrides the context set in the scope' do
+          result = Rollbar.scope(:context => 'scoped')
+                          .error(exception, :item_context => 'queue-a')
+
+          expect(result[:context]).to eq('queue-a')
+        end
+
+        it 'applies to that report only' do
+          Rollbar.scope!(:context => 'scoped')
+          Rollbar.error(exception, :item_context => 'queue-a')
+
+          expect(Rollbar.error(exception)[:context]).to eq('scoped')
+          expect(Rollbar.notifier.scope_object[:context]).to eq('scoped')
+        end
+
+        it 'passes the context to before_process handlers in the scope' do
+          scoped_context = nil
+          Rollbar.configuration.before_process << proc do |options|
+            scoped_context = options[:scope][:context]
+          end
+
+          Rollbar.error(exception, :item_context => 'queue-a')
+
+          expect(scoped_context).to eq('queue-a')
+        end
+      end
+
       # See Notifier#pack_ruby260_bytes for more information.
       context 'with multi-byte characters in the report' do
         extra_data = { :key => "\u3042", :hash => { :inner_key => 'あああ' } }
