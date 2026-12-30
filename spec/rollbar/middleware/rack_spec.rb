@@ -42,4 +42,10 @@ describe Rollbar::Middleware::Rack, :reconfigure_notifier => true do
       end
     end
   end
+
+  describe 'threads started during a request' do
+    let(:wrap_app) { lambda { |app| described_class.new(app) } }
+
+    it_behaves_like 'a request scope that ends with the request'
+  end
 end
