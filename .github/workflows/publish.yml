@@ -6,8 +6,10 @@ name: Publish to RubyGems
 # name (publish.yml) and to the `rubygems-publish` environment -- renaming
 # either breaks publishing.
 #
-# The environment only allows deployments from `v*` tags. That is what stops a
-# modified copy of this file on another branch from publishing.
+# The environment's protection rules decide which runs may publish. Limiting
+# deployments to `v*` tags keeps branches out, but anyone with write access can
+# put a `v*` tag on any commit, including one with a modified copy of this
+# file. Required reviewers are what stop that, so keep both rules on.
 #
 # A release runs the copy of this file at its tag, so a release cut from a
 # branch that predates this workflow won't publish until publish.yml is
@@ -29,7 +31,7 @@ jobs:
   # runs while the job can publish. ci.yml has already tested the release
   # commit, on its way into master.
   publish:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     environment: rubygems-publish
     timeout-minutes: 10
     permissions:
