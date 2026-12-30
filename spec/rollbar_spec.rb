@@ -2317,6 +2317,76 @@ describe Rollbar do
     end
   end
 
+  # https://github.com/rollbar/rollbar-gem/issues/1099
+  # Scope, payload_options and custom data are deep merged into the item.
+  # A `false` value must reach the reported payload like any other value;
+  # a `nil` value leaves whatever was there before.
+  describe 'false values in reported items' do
+    it 'keeps a false value from Rollbar.scoped' do
+      Rollbar.scoped(:example => false) do
+        expect(Rollbar.error('scoped false')).to include(:example => false)
+      end
+    end
+
+    it 'lets an inner scope turn off a flag set by an outer scope' do
+      Rollbar.scoped(:flag => true) do
+        Rollbar.scoped(:flag => false) do
+          expect(Rollbar.error('inner scope')[:flag]).to be(false)
+        end
+
+        expect(Rollbar.error('outer scope')[:flag]).to be(true)
+      end
+    end
+
+    it 'lets an inner scope turn off a nested flag' do
+      Rollbar.scoped(:custom => { :enabled => true, :beta => true }) do
+        Rollbar.scoped(:custom => { :beta => false }) do
+          custom = Rollbar.error('nested scope')[:custom]
+
+          expect(custom).to eq(:enabled => true, :beta => false)
+        end
+      end
+    end
+
+    it 'keeps a false value set with Rollbar.scope!' do
+      Rollbar.scope!(:example => false)
+
+      expect(Rollbar.error('scope! false')).to include(:example => false)
+    end
+
+    it 'keeps a false value from payload_options' do
+      Rollbar.configure { |config| config.payload_options = { :pflag => false } }
+
+      expect(Rollbar.error('payload_options false')).to include(:pflag => false)
+    end
+
+    it 'lets a scope override a payload_options value with false' do
+      Rollbar.configure { |config| config.payload_options = { :pflag => true } }
+
+      Rollbar.scoped(:pflag => false) do
+        expect(Rollbar.error('override payload_options')[:pflag]).to be(false)
+      end
+    end
+
+    it 'keeps false extra data when it is merged with custom_data_method' do
+      Rollbar.configure do |config|
+        config.custom_data_method = lambda { |*| { :custom => 1 } }
+      end
+
+      extra = Rollbar.error('custom data', :extra_flag => false)[:body][:message][:extra]
+
+      expect(extra).to eq(:custom => 1, :extra_flag => false)
+    end
+
+    it 'leaves the outer value in place when an inner scope sets nil' do
+      Rollbar.scoped(:example => 'kept') do
+        Rollbar.scoped(:example => nil) do
+          expect(Rollbar.error('inner nil')[:example]).to eq('kept')
+        end
+      end
+    end
+  end
+
   describe '.clear_notifier' do
     before { Rollbar.notifier }
 
