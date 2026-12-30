@@ -213,4 +213,33 @@ describe ::Rollbar::Deploy do
 
     include_context 'in dry run'
   end
+
+  # https://github.com/rollbar/rollbar-gem/issues/1139
+  context 'with the json 2.7.0 JSON.dump signature' do
+    include_context 'with the json 2.7.0 JSON.dump signature'
+
+    let(:deploy_id) { rand(1..1000) }
+
+    describe '.update' do
+      it 'sends the status and comment' do
+        result = subject.update({ :comment => 'foo', :proxy => proxy },
+                                access_token, deploy_id, :succeeded)
+
+        expect(result[:success]).to eq(true)
+        expect(::JSON.parse(result[:request].body))
+          .to eq('status' => 'succeeded', 'comment' => 'foo')
+      end
+    end
+
+    describe '.report' do
+      it 'reports the deploy' do
+        result = subject.report({ :comment => 'foo', :proxy => proxy },
+                                access_token, 'production', 'sha1')
+
+        expect(result[:success]).to eq(true)
+        expect(::JSON.parse(result[:request].body))
+          .to include('environment' => 'production', 'revision' => 'sha1')
+      end
+    end
+  end
 end

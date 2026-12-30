@@ -431,4 +431,28 @@ describe ::Rollbar::CapistranoTasks do
       end
     end
   end
+
+  # https://github.com/rollbar/rollbar-gem/issues/1139
+  # These go through the real Rollbar::Deploy, against the stubbed deploy API.
+  context 'with the json 2.7.0 JSON.dump signature' do
+    include_context 'with the json 2.7.0 JSON.dump signature'
+
+    before do
+      capistrano.set(:rollbar_deploy_id, 1234)
+    end
+
+    it 'sets the deploy status to succeeded without an error' do
+      expect(logger).not_to receive(:error)
+      expect(logger).to receive(:info).with('Updated deploy status in Rollbar')
+
+      subject.deploy_succeeded(capistrano, logger, dry_run)
+    end
+
+    it 'sets the deploy status to failed without an error' do
+      expect(logger).not_to receive(:error)
+      expect(logger).to receive(:info).with('Updated deploy status in Rollbar')
+
+      subject.deploy_failed(capistrano, logger, dry_run)
+    end
+  end
 end
