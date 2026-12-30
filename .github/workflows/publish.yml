@@ -1,0 +1,71 @@
+name: Publish to RubyGems
+
+# Publishes via RubyGems trusted publishing (OIDC): rubygems.org exchanges this
+# workflow's GitHub identity for a short-lived API key, so no RUBYGEMS_API_KEY
+# secret is used. The trusted publisher on rubygems.org is bound to this file
+# name (publish.yml) and to the `rubygems-publish` environment -- renaming
+# either breaks publishing.
+#
+# The environment's protection rules decide which runs may publish. Limiting
+# deployments to `v*` tags keeps branches out, but anyone with write access can
+# put a `v*` tag on any commit, including one with a modified copy of this
+# file. Required reviewers are what stop that, so keep both rules on.
+#
+# A release runs the copy of this file at its tag, so a release cut from a
+# branch that predates this workflow won't publish until publish.yml is
+# cherry-picked onto that branch.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rubygems-publish
+  cancel-in-progress: false
+
+jobs:
+  # Installs no dependencies and runs no Rake tasks, so nothing but the gemspec
+  # runs while the job can publish. ci.yml has already tested the release
+  # commit, on its way into master.
+  publish:
+    runs-on: ubuntu-24.04
+    environment: rubygems-publish
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      # With no `ref`, a release run checks out the tagged commit (github.sha).
+      # The rollbar.js submodule isn't needed: the gem ships data/*.js instead.
+      - name: Checkout release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+
+      - name: Check version matches release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(ruby -r ./lib/rollbar/version -e 'print Rollbar::VERSION')"
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::error::lib/rollbar/version.rb has $version, which does not match release tag $TAG"
+            exit 1
+          fi
+
+      - name: Build
+        run: gem build rollbar.gemspec --output rollbar.gem
+
+      - name: Get a short-lived RubyGems API key
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+
+      - name: Publish
+        run: gem push rollbar.gem
